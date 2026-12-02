@@ -2,7 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { ActiveToggle } from "@/features/admin/components/ActiveToggle";
+import { ActiveToggle } from "@/admin/components/ActiveToggle";
 import { t } from "@/lib/i18n";
 import {
   STOCK_PRESETS,

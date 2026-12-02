@@ -11,17 +11,14 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import { LocaleToggle } from "@/components/LocaleToggle";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { AdminLogin } from "@/features/admin/AdminLogin";
-import { AdminToast, ToastState } from "@/features/admin/components/AdminToast";
-import {
-  isAdminLoggedIn,
-  logoutAdmin,
-} from "@/features/admin/lib/adminAuth";
-import { GeneralSettingsTab } from "@/features/admin/tabs/GeneralSettingsTab";
-import { PredictionsManagerTab } from "@/features/admin/tabs/PredictionsManagerTab";
-import { WatchlistManagerTab } from "@/features/admin/tabs/WatchlistManagerTab";
+import { AdminLogin } from "@/admin/AdminLogin";
+import { AdminToast, ToastState } from "@/admin/components/AdminToast";
+import { LocaleToggle } from "@/admin/components/LocaleToggle";
+import { ThemeToggle } from "@/admin/components/ThemeToggle";
+import { isAdminLoggedIn, logoutAdmin } from "@/admin/lib/adminAuth";
+import { GeneralSettingsTab } from "@/admin/tabs/GeneralSettingsTab";
+import { PredictionsManagerTab } from "@/admin/tabs/PredictionsManagerTab";
+import { WatchlistManagerTab } from "@/admin/tabs/WatchlistManagerTab";
 import { t } from "@/lib/i18n";
 import {
   localizedPlatformName,

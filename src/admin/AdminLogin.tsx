@@ -2,9 +2,9 @@
 
 import { FormEvent, useState } from "react";
 import { LockKeyhole, TrendingUp } from "lucide-react";
-import { LocaleToggle } from "@/components/LocaleToggle";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { DEMO_ADMIN, loginAdmin } from "@/features/admin/lib/adminAuth";
+import { LocaleToggle } from "@/admin/components/LocaleToggle";
+import { ThemeToggle } from "@/admin/components/ThemeToggle";
+import { DEMO_ADMIN, loginAdmin } from "@/admin/lib/adminAuth";
 import { t } from "@/lib/i18n";
 import { usePlatformStore } from "@/store/usePlatformStore";
 

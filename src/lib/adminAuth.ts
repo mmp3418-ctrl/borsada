@@ -1,7 +1,7 @@
-/** @deprecated Import from `@/features/admin` instead. */
+/** Re-export for compatibility — prefer `@/admin`. */
 export {
   DEMO_ADMIN,
   isAdminLoggedIn,
   loginAdmin,
   logoutAdmin,
-} from "@/features/admin/lib/adminAuth";
+} from "@/admin/lib/adminAuth";

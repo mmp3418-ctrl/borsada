@@ -1,5 +1,5 @@
 /**
- * Finnhub API key is managed only in code / env — never exposed in /admin UI.
+ * Finnhub API key — never exposed in /admin UI.
  */
 export const FINNHUB_API_KEY =
   process.env.NEXT_PUBLIC_FINNHUB_API_KEY ||
