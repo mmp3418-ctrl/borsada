@@ -44,6 +44,18 @@ export function PredictionCard({ item }: { item: MarketPrediction }) {
           {signalLabels[item.signal]}
         </span>
       </div>
+      {(item.titleEn || item.titleAr) && (
+        <p className="mt-2 font-semibold text-[var(--secondary)]">
+          {locale === "en" ? item.titleEn : item.titleAr}
+        </p>
+      )}
+      {item.updatedAt ? (
+        <p className="mt-1 text-xs text-[var(--muted)]" dir="ltr">
+          {new Date(item.updatedAt).toLocaleString(
+            locale === "ar" ? "ar-LY" : "en-US"
+          )}
+        </p>
+      ) : null}
 
       <div
         dir="ltr"

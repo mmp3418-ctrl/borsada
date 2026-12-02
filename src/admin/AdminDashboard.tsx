@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Newspaper,
   NotebookPen,
   Settings2,
   TrendingUp,
@@ -17,6 +18,7 @@ import { LocaleToggle } from "@/admin/components/LocaleToggle";
 import { ThemeToggle } from "@/admin/components/ThemeToggle";
 import { isAdminLoggedIn, logoutAdmin } from "@/admin/lib/adminAuth";
 import { GeneralSettingsTab } from "@/admin/tabs/GeneralSettingsTab";
+import { NewsManagerTab } from "@/admin/tabs/NewsManagerTab";
 import { PredictionsManagerTab } from "@/admin/tabs/PredictionsManagerTab";
 import { WatchlistManagerTab } from "@/admin/tabs/WatchlistManagerTab";
 import { t } from "@/lib/i18n";
@@ -25,7 +27,7 @@ import {
   usePlatformStore,
 } from "@/store/usePlatformStore";
 
-type AdminTab = "watchlist" | "predictions" | "settings";
+type AdminTab = "watchlist" | "predictions" | "news" | "settings";
 
 export function AdminDashboard() {
   const [authed, setAuthed] = useState(false);
@@ -47,6 +49,7 @@ export function AdminDashboard() {
   const navItems: { id: AdminTab; label: string; icon: typeof Settings2 }[] = [
     { id: "watchlist", label: copy.tabWatchlist, icon: TrendingUp },
     { id: "predictions", label: copy.tabPredictions, icon: NotebookPen },
+    { id: "news", label: copy.tabNews, icon: Newspaper },
     { id: "settings", label: copy.tabSettings, icon: Settings2 },
   ];
 
@@ -209,6 +212,7 @@ export function AdminDashboard() {
           {tab === "predictions" ? (
             <PredictionsManagerTab onNotify={notify} />
           ) : null}
+          {tab === "news" ? <NewsManagerTab onNotify={notify} /> : null}
           {tab === "settings" ? (
             <GeneralSettingsTab onNotify={notify} />
           ) : null}

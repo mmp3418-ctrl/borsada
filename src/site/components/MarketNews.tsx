@@ -3,17 +3,24 @@
 import { useEffect, useState } from "react";
 import { Newspaper } from "lucide-react";
 import { RawJsonInspector } from "@/site/components/RawJsonInspector";
-import { finnhubGet, FinnhubNewsItem } from "@/site/lib/finnhubClient";
+import {
+  finnhubGet,
+  FinnhubNewsItem,
+  newsItemKey,
+} from "@/lib/finnhubClient";
 import { formatUnixDate } from "@/site/lib/format";
 import { usePlatformStore } from "@/store/usePlatformStore";
 
 export function MarketNews() {
   const locale = usePlatformStore((s) => s.locale);
+  const newsEnabled = usePlatformStore((s) => s.newsEnabled);
+  const hiddenNewsIds = usePlatformStore((s) => s.hiddenNewsIds);
   const [news, setNews] = useState<FinnhubNewsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!newsEnabled) return;
     let cancelled = false;
 
     async function load() {
@@ -23,7 +30,7 @@ export function MarketNews() {
         const data = await finnhubGet<FinnhubNewsItem[]>("news", {
           category: "general",
         });
-        if (!cancelled) setNews(Array.isArray(data) ? data.slice(0, 12) : []);
+        if (!cancelled) setNews(Array.isArray(data) ? data.slice(0, 24) : []);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load news");
@@ -37,7 +44,13 @@ export function MarketNews() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [newsEnabled]);
+
+  if (!newsEnabled) return null;
+
+  const visibleNews = news.filter(
+    (item) => !hiddenNewsIds.includes(newsItemKey(item))
+  );
 
   return (
     <section className="space-y-5">
@@ -49,7 +62,7 @@ export function MarketNews() {
           </h2>
         </div>
         <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold tabular-nums text-[var(--accent)]">
-          {news.length}
+          {visibleNews.length}
         </span>
       </div>
 
@@ -65,9 +78,9 @@ export function MarketNews() {
       ) : null}
 
       <div className="grid gap-3 md:grid-cols-2">
-        {news.map((item, index) => (
+        {visibleNews.map((item, index) => (
           <a
-            key={`${item.id || index}-${item.url}`}
+            key={`${newsItemKey(item)}-${index}`}
             href={item.url || "#"}
             target="_blank"
             rel="noopener noreferrer"
@@ -86,7 +99,7 @@ export function MarketNews() {
 
       <RawJsonInspector
         title="/news?category=general"
-        data={news}
+        data={visibleNews}
         locale={locale}
       />
     </section>

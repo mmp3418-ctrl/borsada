@@ -8,7 +8,8 @@ import {
   FinnhubNewsItem,
   FinnhubProfile,
   FinnhubQuote,
-} from "@/site/lib/finnhubClient";
+  newsItemKey,
+} from "@/lib/finnhubClient";
 import { formatLyd, formatPct, formatUsd } from "@/site/lib/format";
 import {
   getActivePredictions,
@@ -34,6 +35,8 @@ export function StockCard({
   const locale = usePlatformStore((s) => s.locale);
   const usdToLydRate = usePlatformStore((s) => s.usdToLydRate);
   const predictions = usePlatformStore((s) => s.predictions);
+  const newsEnabled = usePlatformStore((s) => s.newsEnabled);
+  const hiddenNewsIds = usePlatformStore((s) => s.hiddenNewsIds);
 
   const [quote, setQuote] = useState<FinnhubQuote | null>(null);
   const [profile, setProfile] = useState<FinnhubProfile | null>(null);
@@ -182,31 +185,38 @@ export function StockCard({
         </div>
       ) : null}
 
-      {companyNews.length > 0 ? (
-        <div className="space-y-2">
-          <h4 className="text-sm font-bold">
-            {locale === "ar" ? "أخبار الشركة" : "Company news"}
-          </h4>
-          <div className="grid gap-2">
-            {companyNews.map((item, i) => (
-              <a
-                key={`${item.id || i}-${item.url}`}
-                href={item.url || "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-2xl border border-[var(--border)] bg-[var(--background)] px-3 py-3 transition hover:border-[var(--accent)]"
-              >
-                <p className="text-sm font-semibold leading-6">
-                  {item.headline || "—"}
-                </p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  {item.source || "Finnhub"}
-                </p>
-              </a>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      {newsEnabled
+        ? companyNews
+            .filter((item) => !hiddenNewsIds.includes(newsItemKey(item)))
+            .slice(0, 4).length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-bold">
+                {locale === "ar" ? "أخبار الشركة" : "Company news"}
+              </h4>
+              <div className="grid gap-2">
+                {companyNews
+                  .filter((item) => !hiddenNewsIds.includes(newsItemKey(item)))
+                  .slice(0, 4)
+                  .map((item, i) => (
+                    <a
+                      key={`${newsItemKey(item)}-${i}`}
+                      href={item.url || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--background)] px-3 py-3 transition hover:border-[var(--accent)]"
+                    >
+                      <p className="text-sm font-semibold leading-6">
+                        {item.headline || "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--muted)]">
+                        {item.source || "Finnhub"}
+                      </p>
+                    </a>
+                  ))}
+              </div>
+            </div>
+          )
+        : null}
 
       <div className="space-y-2">
         <RawJsonInspector

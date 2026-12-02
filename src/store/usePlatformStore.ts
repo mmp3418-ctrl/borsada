@@ -16,6 +16,7 @@ export interface PlatformSettings {
   subtitleAr: string;
   subtitleEn: string;
   usdToLydRate: number;
+  newsEnabled: boolean;
 }
 
 export interface WatchlistStock {
@@ -31,6 +32,8 @@ export interface MarketPrediction {
   symbol: string;
   nameAr: string;
   nameEn: string;
+  titleAr: string;
+  titleEn: string;
   signal: SignalDirection;
   entryPrice: number;
   targetPrice: number;
@@ -56,16 +59,23 @@ interface PlatformState extends PlatformSettings {
   theme: ThemeMode;
   watchlist: WatchlistStock[];
   predictions: MarketPrediction[];
+  hiddenNewsIds: string[];
   _hasHydrated: boolean;
   setHasHydrated: (value: boolean) => void;
   setLocale: (locale: Locale) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   updateSettings: (settings: Partial<PlatformSettings>) => void;
+  setNewsEnabled: (enabled: boolean) => void;
+  hideNewsItem: (id: string) => void;
+  showNewsItem: (id: string) => void;
+  toggleNewsItemHidden: (id: string) => void;
   addStock: (stock: Omit<WatchlistStock, "id">) => void;
+  upsertStock: (stock: Omit<WatchlistStock, "id">) => void;
   updateStock: (id: string, patch: Partial<Omit<WatchlistStock, "id">>) => void;
   deleteStock: (id: string) => void;
   toggleStockActive: (id: string) => void;
+  setStockActiveBySymbol: (symbol: string, isActive: boolean, meta?: Partial<WatchlistStock>) => void;
   resetWatchlistToDefaults: () => void;
   addPrediction: (prediction: Omit<MarketPrediction, "id" | "updatedAt">) => void;
   updatePrediction: (
@@ -137,7 +147,9 @@ function normalizePredictions(items: unknown): MarketPrediction[] {
   if (!Array.isArray(items)) return [];
   return items.map((raw, index) => {
     const item = raw as Partial<MarketPrediction>;
-    const symbol = (item.symbol || GENERAL_MARKET_SYMBOL).toUpperCase() || GENERAL_MARKET_SYMBOL;
+    const symbol =
+      (item.symbol || GENERAL_MARKET_SYMBOL).toUpperCase() ||
+      GENERAL_MARKET_SYMBOL;
     return {
       id: item.id || `pred-${index}`,
       symbol,
@@ -148,6 +160,8 @@ function normalizePredictions(items: unknown): MarketPrediction[] {
         item.nameEn ||
         item.nameAr ||
         (symbol === GENERAL_MARKET_SYMBOL ? "General Market" : ""),
+      titleAr: item.titleAr || "",
+      titleEn: item.titleEn || item.titleAr || "",
       signal: item.signal || "watch",
       entryPrice: Number(item.entryPrice) || 0,
       targetPrice: Number(item.targetPrice) || 0,
@@ -170,10 +184,12 @@ export const usePlatformStore = create<PlatformState>()(
       subtitleEn:
         "An Arabic platform for global stocks with live market notes and predictions",
       usdToLydRate: 7.5,
+      newsEnabled: true,
       locale: "ar",
       theme: "light",
       watchlist: createDefaultWatchlist(),
       predictions: [],
+      hiddenNewsIds: [],
       _hasHydrated: false,
       setHasHydrated: (value) => set({ _hasHydrated: value }),
       setLocale: (locale) => set({ locale }),
@@ -181,6 +197,20 @@ export const usePlatformStore = create<PlatformState>()(
       toggleTheme: () =>
         set({ theme: get().theme === "light" ? "dark" : "light" }),
       updateSettings: (settings) => set({ ...settings }),
+      setNewsEnabled: (enabled) => set({ newsEnabled: enabled }),
+      hideNewsItem: (id) =>
+        set({
+          hiddenNewsIds: Array.from(new Set([...get().hiddenNewsIds, id])),
+        }),
+      showNewsItem: (id) =>
+        set({
+          hiddenNewsIds: get().hiddenNewsIds.filter((item) => item !== id),
+        }),
+      toggleNewsItemHidden: (id) => {
+        const hidden = get().hiddenNewsIds.includes(id);
+        if (hidden) get().showNewsItem(id);
+        else get().hideNewsItem(id);
+      },
       addStock: (stock) =>
         set({
           watchlist: [
@@ -192,6 +222,25 @@ export const usePlatformStore = create<PlatformState>()(
             },
           ],
         }),
+      upsertStock: (stock) => {
+        const symbol = stock.symbol.toUpperCase();
+        const existing = get().watchlist.find((item) => item.symbol === symbol);
+        if (existing) {
+          set({
+            watchlist: get().watchlist.map((item) =>
+              item.symbol === symbol
+                ? {
+                    ...item,
+                    ...stock,
+                    symbol,
+                  }
+                : item
+            ),
+          });
+          return;
+        }
+        get().addStock({ ...stock, symbol });
+      },
       updateStock: (id, patch) =>
         set({
           watchlist: get().watchlist.map((item) =>
@@ -214,6 +263,31 @@ export const usePlatformStore = create<PlatformState>()(
             item.id === id ? { ...item, isActive: !item.isActive } : item
           ),
         }),
+      setStockActiveBySymbol: (symbol, isActive, meta) => {
+        const upper = symbol.toUpperCase();
+        const existing = get().watchlist.find((item) => item.symbol === upper);
+        if (existing) {
+          set({
+            watchlist: get().watchlist.map((item) =>
+              item.symbol === upper
+                ? {
+                    ...item,
+                    ...meta,
+                    symbol: upper,
+                    isActive,
+                  }
+                : item
+            ),
+          });
+          return;
+        }
+        get().addStock({
+          symbol: upper,
+          nameAr: meta?.nameAr || upper,
+          nameEn: meta?.nameEn || upper,
+          isActive,
+        });
+      },
       resetWatchlistToDefaults: () =>
         set({ watchlist: createDefaultWatchlist() }),
       addPrediction: (prediction) =>
@@ -260,6 +334,7 @@ export const usePlatformStore = create<PlatformState>()(
           subtitleAr: partial.subtitleAr ?? get().subtitleAr,
           subtitleEn: partial.subtitleEn ?? get().subtitleEn,
           usdToLydRate: partial.usdToLydRate ?? get().usdToLydRate,
+          newsEnabled: partial.newsEnabled ?? get().newsEnabled,
           locale: partial.locale ?? get().locale,
           theme: partial.theme ?? get().theme,
           watchlist: partial.watchlist
@@ -268,11 +343,14 @@ export const usePlatformStore = create<PlatformState>()(
           predictions: partial.predictions
             ? normalizePredictions(partial.predictions)
             : get().predictions,
+          hiddenNewsIds: Array.isArray(partial.hiddenNewsIds)
+            ? partial.hiddenNewsIds.map(String)
+            : get().hiddenNewsIds,
         }),
     }),
     {
       name: STORAGE_KEY,
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => syncingStorage),
       partialize: (state) => ({
         platformNameAr: state.platformNameAr,
@@ -280,10 +358,12 @@ export const usePlatformStore = create<PlatformState>()(
         subtitleAr: state.subtitleAr,
         subtitleEn: state.subtitleEn,
         usdToLydRate: state.usdToLydRate,
+        newsEnabled: state.newsEnabled,
         locale: state.locale,
         theme: state.theme,
         watchlist: state.watchlist,
         predictions: state.predictions,
+        hiddenNewsIds: state.hiddenNewsIds,
       }),
       migrate: (persisted) => {
         const state = (persisted ?? {}) as Record<string, unknown> &
@@ -305,10 +385,14 @@ export const usePlatformStore = create<PlatformState>()(
             "An Arabic platform for global stocks with live market notes and predictions",
           usdToLydRate:
             typeof state.usdToLydRate === "number" ? state.usdToLydRate : 7.5,
+          newsEnabled: state.newsEnabled !== false,
           locale: state.locale === "en" ? "en" : "ar",
           theme: state.theme === "dark" ? "dark" : "light",
           watchlist: normalizeWatchlist(state.watchlist),
           predictions: normalizePredictions(state.predictions),
+          hiddenNewsIds: Array.isArray(state.hiddenNewsIds)
+            ? state.hiddenNewsIds.map(String)
+            : [],
         };
       },
       onRehydrateStorage: () => (state) => {
@@ -316,6 +400,8 @@ export const usePlatformStore = create<PlatformState>()(
         if (!state.watchlist || state.watchlist.length === 0) {
           state.watchlist = createDefaultWatchlist();
         }
+        if (!Array.isArray(state.hiddenNewsIds)) state.hiddenNewsIds = [];
+        if (typeof state.newsEnabled !== "boolean") state.newsEnabled = true;
         state.setHasHydrated(true);
       },
     }
@@ -343,10 +429,7 @@ export function subscribePlatformStorageSync() {
     applyFromLocalStorage();
   };
 
-  const onCustomSync = () => {
-    // Same-tab / custom listeners: re-read persisted snapshot if needed.
-    // Zustand subscribers already update; this keeps external listeners in sync.
-  };
+  const onCustomSync = () => applyFromLocalStorage();
 
   window.addEventListener("storage", onStorage);
   window.addEventListener(PLATFORM_SYNC_EVENT, onCustomSync);
@@ -366,6 +449,10 @@ export function getActivePredictions(predictions: MarketPrediction[]) {
 
 export function isGeneralPrediction(symbol: string) {
   return !symbol || symbol.toUpperCase() === GENERAL_MARKET_SYMBOL;
+}
+
+export function isNewsItemHidden(hiddenNewsIds: string[], id: string) {
+  return hiddenNewsIds.includes(id);
 }
 
 export function localizedPlatformName(

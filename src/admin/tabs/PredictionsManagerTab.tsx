@@ -17,6 +17,8 @@ type FormState = {
   symbol: string;
   nameAr: string;
   nameEn: string;
+  titleAr: string;
+  titleEn: string;
   signal: SignalDirection;
   entryPrice: string;
   targetPrice: string;
@@ -31,6 +33,8 @@ const emptyForm: FormState = {
   symbol: "",
   nameAr: "",
   nameEn: "",
+  titleAr: "",
+  titleEn: "",
   signal: "buy",
   entryPrice: "",
   targetPrice: "",
@@ -102,6 +106,8 @@ export function PredictionsManagerTab({
       symbol: general ? "" : item.symbol,
       nameAr: item.nameAr,
       nameEn: item.nameEn,
+      titleAr: item.titleAr || "",
+      titleEn: item.titleEn || "",
       signal: item.signal,
       entryPrice: String(item.entryPrice),
       targetPrice: String(item.targetPrice),
@@ -134,7 +140,14 @@ export function PredictionsManagerTab({
       return;
     }
 
-    if (!nameAr || !nameEn || !form.noteAr.trim() || !form.noteEn.trim()) {
+    if (
+      !nameAr ||
+      !nameEn ||
+      !form.titleAr.trim() ||
+      !form.titleEn.trim() ||
+      !form.noteAr.trim() ||
+      !form.noteEn.trim()
+    ) {
       onNotify(copy.requiredFields, "error");
       return;
     }
@@ -148,6 +161,8 @@ export function PredictionsManagerTab({
       symbol,
       nameAr,
       nameEn,
+      titleAr: form.titleAr.trim(),
+      titleEn: form.titleEn.trim(),
       signal: form.signal,
       entryPrice,
       targetPrice,
@@ -257,6 +272,32 @@ export function PredictionsManagerTab({
               className="admin-input text-left"
               value={form.nameEn}
               onChange={(e) => setForm((p) => ({ ...p, nameEn: e.target.value }))}
+              required
+            />
+          </div>
+
+          <div>
+            <label className="admin-label" htmlFor="pred-title-ar">
+              {copy.titleAr}
+            </label>
+            <input
+              id="pred-title-ar"
+              className="admin-input"
+              value={form.titleAr}
+              onChange={(e) => setForm((p) => ({ ...p, titleAr: e.target.value }))}
+              required
+            />
+          </div>
+          <div>
+            <label className="admin-label" htmlFor="pred-title-en">
+              {copy.titleEn}
+            </label>
+            <input
+              id="pred-title-en"
+              dir="ltr"
+              className="admin-input text-left"
+              value={form.titleEn}
+              onChange={(e) => setForm((p) => ({ ...p, titleEn: e.target.value }))}
               required
             />
           </div>
@@ -419,6 +460,16 @@ export function PredictionsManagerTab({
                           {signalLabels[item.signal]}
                         </span>
                       </div>
+                      <p className="font-semibold text-[var(--secondary)]">
+                        {locale === "en" ? item.titleEn : item.titleAr}
+                      </p>
+                      <p className="text-xs text-[var(--muted)]" dir="ltr">
+                        {item.updatedAt
+                          ? new Date(item.updatedAt).toLocaleString(
+                              locale === "ar" ? "ar-LY" : "en-US"
+                            )
+                          : ""}
+                      </p>
                       <div
                         dir="ltr"
                         className="flex flex-wrap gap-3 text-xs tabular-nums text-[var(--muted)]"
