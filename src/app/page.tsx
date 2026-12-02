@@ -5,8 +5,8 @@ import { HomePage } from "@/site/HomePage";
  */
 export default function Home() {
   return (
-    <div data-site-root="true" className="min-h-dvh">
+    <main data-site-root="true" data-route="site" className="min-h-dvh">
       <HomePage />
-    </div>
+    </main>
   );
 }

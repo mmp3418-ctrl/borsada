@@ -12,12 +12,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * Isolated admin chrome — no main-site header/footer/HomePage composition.
+ * Isolated admin segment layout — never mounts the main website shell.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div
       data-shell="admin"
+      data-route="admin"
       className="admin-shell min-h-dvh bg-[var(--background)] text-[var(--foreground)]"
     >
       {children}
