@@ -2,28 +2,27 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PredictionCard } from "@/site/components/PredictionCard";
-import { RawJsonInspector } from "@/site/components/RawJsonInspector";
 import {
   finnhubGet,
-  FinnhubNewsItem,
   FinnhubProfile,
   FinnhubQuote,
-  newsItemKey,
 } from "@/lib/finnhubClient";
 import { formatLyd, formatPct, formatUsd } from "@/site/lib/format";
+import { t } from "@/lib/i18n";
 import {
   getActivePredictions,
   usePlatformStore,
   WatchlistStock,
 } from "@/store/usePlatformStore";
 
-function companyNewsWindow() {
-  const to = new Date();
-  const from = new Date();
-  from.setDate(to.getDate() - 7);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
-  return { from: fmt(from), to: fmt(to) };
-}
+type QuoteStat = {
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  value: number | undefined;
+  showLyd?: boolean;
+  isPct?: boolean;
+};
 
 export function StockCard({
   stock,
@@ -33,14 +32,12 @@ export function StockCard({
   index?: number;
 }) {
   const locale = usePlatformStore((s) => s.locale);
+  const copy = t(locale);
   const usdToLydRate = usePlatformStore((s) => s.usdToLydRate);
   const predictions = usePlatformStore((s) => s.predictions);
-  const newsEnabled = usePlatformStore((s) => s.newsEnabled);
-  const hiddenNewsIds = usePlatformStore((s) => s.hiddenNewsIds);
 
   const [quote, setQuote] = useState<FinnhubQuote | null>(null);
   const [profile, setProfile] = useState<FinnhubProfile | null>(null);
-  const [companyNews, setCompanyNews] = useState<FinnhubNewsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -54,25 +51,18 @@ export function StockCard({
 
   useEffect(() => {
     let cancelled = false;
-    const { from, to } = companyNewsWindow();
 
     async function load() {
       setLoading(true);
       setError("");
       try {
-        const [quoteData, profileData, newsData] = await Promise.all([
+        const [quoteData, profileData] = await Promise.all([
           finnhubGet<FinnhubQuote>("quote", { symbol: stock.symbol }),
           finnhubGet<FinnhubProfile>("stock/profile2", { symbol: stock.symbol }),
-          finnhubGet<FinnhubNewsItem[]>("company-news", {
-            symbol: stock.symbol,
-            from,
-            to,
-          }),
         ]);
         if (cancelled) return;
         setQuote(quoteData);
         setProfile(profileData);
-        setCompanyNews(Array.isArray(newsData) ? newsData.slice(0, 4) : []);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load");
@@ -90,33 +80,84 @@ export function StockCard({
 
   const changePositive = Number(quote?.d ?? 0) >= 0;
 
+  const stats: QuoteStat[] = quote
+    ? [
+        {
+          key: "o",
+          labelAr: "الافتتاح",
+          labelEn: "Open",
+          value: quote.o,
+          showLyd: true,
+        },
+        {
+          key: "h",
+          labelAr: "أعلى سعر",
+          labelEn: "High",
+          value: quote.h,
+          showLyd: true,
+        },
+        {
+          key: "l",
+          labelAr: "أدنى سعر",
+          labelEn: "Low",
+          value: quote.l,
+          showLyd: true,
+        },
+        {
+          key: "pc",
+          labelAr: "إغلاق سابق",
+          labelEn: "Prev close",
+          value: quote.pc,
+          showLyd: true,
+        },
+        {
+          key: "d",
+          labelAr: "التغيّر",
+          labelEn: "Change",
+          value: quote.d,
+          showLyd: true,
+        },
+        {
+          key: "dp",
+          labelAr: "نسبة التغيّر",
+          labelEn: "Change %",
+          value: quote.dp,
+          isPct: true,
+        },
+      ]
+    : [];
+
   return (
     <article
-      className="fade-up space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)]"
+      className="fade-up flex h-full flex-col gap-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)] sm:p-6"
       style={{ animationDelay: `${index * 40}ms` }}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
           {profile?.logo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={String(profile.logo)}
               alt=""
-              className="h-10 w-10 rounded-xl border border-[var(--border)] bg-white object-contain p-1"
+              className="h-11 w-11 rounded-2xl border border-[var(--border)] bg-white object-contain p-1"
             />
-          ) : null}
-          <div>
+          ) : (
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-sm font-extrabold text-[var(--accent)]">
+              {stock.symbol.slice(0, 2)}
+            </div>
+          )}
+          <div className="min-w-0">
             <p
               dir="ltr"
               className="text-xl font-extrabold tracking-wide text-[var(--accent)] tabular-nums"
             >
               {stock.symbol}
             </p>
-            <p className="font-semibold">
+            <p className="truncate font-semibold">
               {locale === "en" ? stock.nameEn : stock.nameAr}
             </p>
             {profile?.finnhubIndustry ? (
-              <p className="text-xs text-[var(--muted)]">
+              <p className="truncate text-xs text-[var(--muted)]">
                 {String(profile.finnhubIndustry)}
               </p>
             ) : null}
@@ -141,32 +182,30 @@ export function StockCard({
       </div>
 
       {loading ? (
-        <p className="text-sm text-[var(--muted)]">
-          {locale === "ar" ? "جارٍ تحميل بيانات Finnhub..." : "Loading Finnhub data..."}
-        </p>
+        <p className="text-sm text-[var(--muted)]">{copy.loadingFinnhub}</p>
       ) : null}
       {error ? (
-        <p className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
+        <p className="rounded-2xl bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]">
           {error}
         </p>
       ) : null}
 
-      {quote ? (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.entries(quote).map(([key, value]) => (
+      {stats.length > 0 ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {stats.map((stat) => (
             <div
-              key={key}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--background)] px-3 py-2"
+              key={stat.key}
+              className="rounded-2xl border border-[var(--border)] bg-[var(--background)] px-3 py-3"
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                {key}
+              <p className="text-xs font-semibold text-[var(--muted)]">
+                {locale === "ar" ? stat.labelAr : stat.labelEn}
               </p>
               <p dir="ltr" className="mt-1 text-sm font-bold tabular-nums">
-                {typeof value === "number" ? value.toFixed(4) : String(value ?? "—")}
+                {stat.isPct ? formatPct(stat.value) : formatUsd(stat.value)}
               </p>
-              {key === "c" || key === "h" || key === "l" || key === "o" || key === "pc" ? (
+              {stat.showLyd && !stat.isPct ? (
                 <p className="text-xs tabular-nums text-[var(--muted)]">
-                  {formatLyd(Number(value), usdToLydRate)}
+                  {formatLyd(stat.value, usdToLydRate)}
                 </p>
               ) : null}
             </div>
@@ -175,66 +214,17 @@ export function StockCard({
       ) : null}
 
       {relatedNotes.length > 0 ? (
-        <div className="space-y-3">
+        <div className="mt-auto space-y-3 border-t border-[var(--border)] pt-4">
           <h4 className="text-sm font-bold text-[var(--secondary)]">
-            {locale === "ar" ? "ملاحظات مرتبطة" : "Attached notes"}
+            {locale === "ar" ? "التحليلات والملاحظات" : "Analysis & notes"}
           </h4>
-          {relatedNotes.map((note) => (
-            <PredictionCard key={note.id} item={note} />
-          ))}
+          <div className="space-y-3">
+            {relatedNotes.map((note) => (
+              <PredictionCard key={note.id} item={note} compact />
+            ))}
+          </div>
         </div>
       ) : null}
-
-      {newsEnabled
-        ? companyNews
-            .filter((item) => !hiddenNewsIds.includes(newsItemKey(item)))
-            .slice(0, 4).length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-bold">
-                {locale === "ar" ? "أخبار الشركة" : "Company news"}
-              </h4>
-              <div className="grid gap-2">
-                {companyNews
-                  .filter((item) => !hiddenNewsIds.includes(newsItemKey(item)))
-                  .slice(0, 4)
-                  .map((item, i) => (
-                    <a
-                      key={`${newsItemKey(item)}-${i}`}
-                      href={item.url || "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-2xl border border-[var(--border)] bg-[var(--background)] px-3 py-3 transition hover:border-[var(--accent)]"
-                    >
-                      <p className="text-sm font-semibold leading-6">
-                        {item.headline || "—"}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {item.source || "Finnhub"}
-                      </p>
-                    </a>
-                  ))}
-              </div>
-            </div>
-          )
-        : null}
-
-      <div className="space-y-2">
-        <RawJsonInspector
-          title={`/quote?symbol=${stock.symbol}`}
-          data={quote}
-          locale={locale}
-        />
-        <RawJsonInspector
-          title={`/stock/profile2?symbol=${stock.symbol}`}
-          data={profile}
-          locale={locale}
-        />
-        <RawJsonInspector
-          title={`/company-news?symbol=${stock.symbol}`}
-          data={companyNews}
-          locale={locale}
-        />
-      </div>
     </article>
   );
 }
