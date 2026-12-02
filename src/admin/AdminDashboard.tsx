@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   ExternalLink,
   LayoutDashboard,
@@ -29,12 +29,34 @@ import {
 
 type AdminTab = "watchlist" | "predictions" | "news" | "settings";
 
+function subscribeAdminSession(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener("borsada-admin-session", onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener("borsada-admin-session", onStoreChange);
+  };
+}
+
+function getAdminSessionSnapshot() {
+  return isAdminLoggedIn();
+}
+
+function getAdminSessionServerSnapshot() {
+  return false;
+}
+
 export function AdminDashboard() {
-  const [authed, setAuthed] = useState(false);
-  const [ready, setReady] = useState(false);
+  const authed = useSyncExternalStore(
+    subscribeAdminSession,
+    getAdminSessionSnapshot,
+    getAdminSessionServerSnapshot
+  );
   const [tab, setTab] = useState<AdminTab>("watchlist");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
+  const [, bumpAuth] = useState(0);
 
   const locale = usePlatformStore((s) => s.locale);
   const copy = t(locale);
@@ -54,11 +76,6 @@ export function AdminDashboard() {
   ];
 
   useEffect(() => {
-    setAuthed(isAdminLoggedIn());
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3600);
     return () => window.clearTimeout(timer);
@@ -68,22 +85,25 @@ export function AdminDashboard() {
     setToast({ type, message });
   };
 
+  const refreshAuth = () => {
+    bumpAuth((n) => n + 1);
+    window.dispatchEvent(new Event("borsada-admin-session"));
+  };
+
   const handleLogout = () => {
     logoutAdmin();
-    setAuthed(false);
+    refreshAuth();
     setTab("watchlist");
   };
 
-  if (!ready) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center text-[var(--muted)]">
-        {copy.loading}
-      </div>
-    );
-  }
-
   if (!authed) {
-    return <AdminLogin onSuccess={() => setAuthed(true)} />;
+    return (
+      <AdminLogin
+        onSuccess={() => {
+          refreshAuth();
+        }}
+      />
+    );
   }
 
   return (
@@ -190,6 +210,7 @@ export function AdminDashboard() {
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold transition hover:bg-[var(--surface-hover)]"
+              title="/ → main website"
             >
               <ExternalLink size={15} />
               <span className="hidden sm:inline">{copy.previewSite}</span>
