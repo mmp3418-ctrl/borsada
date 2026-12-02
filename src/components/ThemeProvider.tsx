@@ -2,6 +2,10 @@
 
 import { useEffect } from "react";
 import {
+  hydrateFromSupabase,
+  subscribeSupabasePlatformSync,
+} from "@/lib/platformSync";
+import {
   subscribePlatformStorageSync,
   usePlatformStore,
 } from "@/store/usePlatformStore";
@@ -9,10 +13,17 @@ import {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = usePlatformStore((s) => s.theme);
   const locale = usePlatformStore((s) => s.locale);
+  const hasHydrated = usePlatformStore((s) => s._hasHydrated);
 
   useEffect(() => {
     return subscribePlatformStorageSync();
   }, []);
+
+  useEffect(() => {
+    if (!hasHydrated) return;
+    void hydrateFromSupabase();
+    return subscribeSupabasePlatformSync();
+  }, [hasHydrated]);
 
   useEffect(() => {
     const root = document.documentElement;

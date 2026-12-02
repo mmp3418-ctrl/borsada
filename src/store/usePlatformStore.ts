@@ -4,6 +4,10 @@ import { create } from "zustand";
 import { persist, createJSONStorage, StateStorage } from "zustand/middleware";
 import type { Locale } from "@/lib/i18n";
 
+async function sync() {
+  return import("@/lib/platformSync");
+}
+
 export type ThemeMode = "light" | "dark";
 export type SignalDirection = "buy" | "sell" | "watch";
 
@@ -196,89 +200,102 @@ export const usePlatformStore = create<PlatformState>()(
       setTheme: (theme) => set({ theme }),
       toggleTheme: () =>
         set({ theme: get().theme === "light" ? "dark" : "light" }),
-      updateSettings: (settings) => set({ ...settings }),
-      setNewsEnabled: (enabled) => set({ newsEnabled: enabled }),
-      hideNewsItem: (id) =>
+      updateSettings: (settings) => {
+        set({ ...settings });
+        void sync().then((m) => m.pushSettings());
+      },
+      setNewsEnabled: (enabled) => {
+        set({ newsEnabled: enabled });
+        void sync().then((m) => m.pushSettings());
+      },
+      hideNewsItem: (id) => {
         set({
           hiddenNewsIds: Array.from(new Set([...get().hiddenNewsIds, id])),
-        }),
-      showNewsItem: (id) =>
+        });
+        void sync().then((m) => m.pushHideNews(id));
+      },
+      showNewsItem: (id) => {
         set({
           hiddenNewsIds: get().hiddenNewsIds.filter((item) => item !== id),
-        }),
+        });
+        void sync().then((m) => m.pushShowNews(id));
+      },
       toggleNewsItemHidden: (id) => {
         const hidden = get().hiddenNewsIds.includes(id);
         if (hidden) get().showNewsItem(id);
         else get().hideNewsItem(id);
       },
-      addStock: (stock) =>
-        set({
-          watchlist: [
-            ...get().watchlist,
-            {
-              ...stock,
-              id: createId("stock"),
-              symbol: stock.symbol.toUpperCase(),
-            },
-          ],
-        }),
+      addStock: (stock) => {
+        const next: WatchlistStock = {
+          ...stock,
+          id: createId("stock"),
+          symbol: stock.symbol.toUpperCase(),
+        };
+        set({ watchlist: [...get().watchlist, next] });
+        void sync().then((m) => m.pushStock(next));
+      },
       upsertStock: (stock) => {
         const symbol = stock.symbol.toUpperCase();
         const existing = get().watchlist.find((item) => item.symbol === symbol);
         if (existing) {
+          const next = { ...existing, ...stock, symbol };
           set({
             watchlist: get().watchlist.map((item) =>
-              item.symbol === symbol
-                ? {
-                    ...item,
-                    ...stock,
-                    symbol,
-                  }
-                : item
+              item.symbol === symbol ? next : item
             ),
           });
+          void sync().then((m) => m.pushStock(next));
           return;
         }
         get().addStock({ ...stock, symbol });
       },
-      updateStock: (id, patch) =>
+      updateStock: (id, patch) => {
+        const current = get().watchlist.find((item) => item.id === id);
+        if (!current) return;
+        const next = {
+          ...current,
+          ...patch,
+          symbol: patch.symbol ? patch.symbol.toUpperCase() : current.symbol,
+        };
         set({
           watchlist: get().watchlist.map((item) =>
-            item.id === id
-              ? {
-                  ...item,
-                  ...patch,
-                  symbol: patch.symbol
-                    ? patch.symbol.toUpperCase()
-                    : item.symbol,
-                }
-              : item
+            item.id === id ? next : item
           ),
-        }),
-      deleteStock: (id) =>
-        set({ watchlist: get().watchlist.filter((item) => item.id !== id) }),
-      toggleStockActive: (id) =>
+        });
+        void sync().then((m) => m.pushStock(next));
+      },
+      deleteStock: (id) => {
+        const current = get().watchlist.find((item) => item.id === id);
+        set({ watchlist: get().watchlist.filter((item) => item.id !== id) });
+        if (current) void sync().then((m) => m.removeStockRemote(current));
+      },
+      toggleStockActive: (id) => {
+        const current = get().watchlist.find((item) => item.id === id);
+        if (!current) return;
+        const next = { ...current, isActive: !current.isActive };
         set({
           watchlist: get().watchlist.map((item) =>
-            item.id === id ? { ...item, isActive: !item.isActive } : item
+            item.id === id ? next : item
           ),
-        }),
+        });
+        void sync().then((m) => m.pushStock(next));
+      },
       setStockActiveBySymbol: (symbol, isActive, meta) => {
         const upper = symbol.toUpperCase();
         const existing = get().watchlist.find((item) => item.symbol === upper);
         if (existing) {
+          const next = {
+            ...existing,
+            ...meta,
+            symbol: upper,
+            isActive,
+          };
           set({
             watchlist: get().watchlist.map((item) =>
-              item.symbol === upper
-                ? {
-                    ...item,
-                    ...meta,
-                    symbol: upper,
-                    isActive,
-                  }
-                : item
+              item.symbol === upper ? next : item
             ),
           });
+          void sync().then((m) => m.pushStock(next));
           return;
         }
         get().addStock({
@@ -288,21 +305,30 @@ export const usePlatformStore = create<PlatformState>()(
           isActive,
         });
       },
-      resetWatchlistToDefaults: () =>
-        set({ watchlist: createDefaultWatchlist() }),
-      addPrediction: (prediction) =>
+      resetWatchlistToDefaults: () => {
+        const defaults = createDefaultWatchlist();
+        set({ watchlist: defaults });
+        void sync().then((m) => m.resetStocksRemote(defaults));
+      },
+      addPrediction: (prediction) => {
+        const tempId = createId("pred");
+        const payload = {
+          ...prediction,
+          symbol: (prediction.symbol || GENERAL_MARKET_SYMBOL).toUpperCase(),
+        };
         set({
           predictions: [
             {
-              ...prediction,
-              id: createId("pred"),
-              symbol: (prediction.symbol || GENERAL_MARKET_SYMBOL).toUpperCase(),
+              ...payload,
+              id: tempId,
               updatedAt: new Date().toISOString(),
             },
             ...get().predictions,
           ],
-        }),
-      updatePrediction: (id, patch) =>
+        });
+        void sync().then((m) => m.pushNewNote(tempId, payload));
+      },
+      updatePrediction: (id, patch) => {
         set({
           predictions: get().predictions.map((item) =>
             item.id === id
@@ -316,17 +342,26 @@ export const usePlatformStore = create<PlatformState>()(
                 }
               : item
           ),
-        }),
-      deletePrediction: (id) =>
+        });
+        void sync().then((m) => m.pushNoteUpdate(id, patch));
+      },
+      deletePrediction: (id) => {
         set({
           predictions: get().predictions.filter((item) => item.id !== id),
-        }),
-      togglePredictionActive: (id) =>
+        });
+        void sync().then((m) => m.removeNoteRemote(id));
+      },
+      togglePredictionActive: (id) => {
+        const current = get().predictions.find((item) => item.id === id);
+        if (!current) return;
+        const isActive = !current.isActive;
         set({
           predictions: get().predictions.map((item) =>
-            item.id === id ? { ...item, isActive: !item.isActive } : item
+            item.id === id ? { ...item, isActive } : item
           ),
-        }),
+        });
+        void sync().then((m) => m.pushNoteUpdate(id, { isActive }));
+      },
       replaceFromStorage: (partial) =>
         set({
           platformNameAr: partial.platformNameAr ?? get().platformNameAr,
